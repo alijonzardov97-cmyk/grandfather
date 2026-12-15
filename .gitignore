@@ -10,3 +10,7 @@
 *.apk
 *.aab
 app/build/
+
+# скачивается scripts/fetch_tts.sh
+app/src/main/jniLibs/
+app/src/main/assets/tts/

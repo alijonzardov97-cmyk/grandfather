@@ -7,8 +7,9 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Обёртка над системным TTS.
- * Сначала пробуем движок Google (голос обычно приятнее, чем встроенный Samsung),
+ * Голос приложения. Главный вариант: нейросетевой офлайн-голос ([NeuralVoice]).
+ * Если его нет в сборке или он не запустился, работает системный TTS.
+ * Системный: сначала пробуем движок Google (голос обычно приятнее, чем встроенный Samsung),
  * если его нет, берём движок по умолчанию. Из русских голосов выбираем лучший по качеству.
  */
 class Speaker private constructor(context: Context) {
@@ -18,9 +19,30 @@ class Speaker private constructor(context: Context) {
     private var ready = false
     private val pending = ArrayDeque<Pair<String, (() -> Unit)?>>()
     private val callbacks = HashMap<String, () -> Unit>()
+    private val lock = Any()
+
+    @Volatile private var neural: NeuralVoice? = null
 
     init {
-        create(GOOGLE_TTS)
+        // Нейросетевой голос грузится в фоне; пока грузится, фразы ждут в очереди.
+        Thread({
+            val n = NeuralVoice.create(appContext)
+            if (n != null) {
+                neural = n
+                flushPending()
+            } else {
+                create(GOOGLE_TTS)
+            }
+        }, "speaker-init").start()
+    }
+
+    private fun flushPending() {
+        val items = synchronized(lock) {
+            val copy = pending.toList()
+            pending.clear()
+            copy
+        }
+        for ((text, done) in items) speak(text, done)
     }
 
     private fun create(engine: String?) {
@@ -49,10 +71,7 @@ class Speaker private constructor(context: Context) {
         })
         tts = t
         ready = true
-        while (pending.isNotEmpty()) {
-            val (text, done) = pending.removeFirst()
-            speak(text, done)
-        }
+        flushPending()
     }
 
     private fun pickBestRussianVoice(t: TextToSpeech) {
@@ -74,9 +93,13 @@ class Speaker private constructor(context: Context) {
 
     /** Произносит [text]; [onDone] вызывается после окончания речи (не в главном потоке). */
     fun speak(text: String, onDone: (() -> Unit)? = null) {
+        neural?.let {
+            it.speak(text, onDone)
+            return
+        }
         val t = tts
         if (!ready || t == null) {
-            pending.addLast(text to onDone)
+            synchronized(lock) { pending.addLast(text to onDone) }
             return
         }
         val id = UUID.randomUUID().toString()
@@ -85,6 +108,7 @@ class Speaker private constructor(context: Context) {
     }
 
     fun stop() {
+        neural?.stop()
         tts?.stop()
     }
 
