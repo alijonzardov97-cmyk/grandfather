@@ -18,11 +18,14 @@ import java.util.concurrent.LinkedBlockingQueue
  * копируется во внутреннюю папку: espeak-ng читает данные только из файлов.
  * Если модели или библиотеки нет, [create] возвращает null, и Speaker берёт системный голос.
  */
-class NeuralVoice private constructor(private val tts: OfflineTts) {
+class NeuralVoice private constructor(private val tts: OfflineTts, private val context: Context) {
 
     private class Item(val text: String, val done: (() -> Unit)?)
 
     private val queue = LinkedBlockingQueue<Item>()
+
+    /** Вызывается, если синтез сломался: Speaker переключается на системный голос. */
+    @Volatile var onFailure: ((text: String, done: (() -> Unit)?) -> Unit)? = null
 
     @Volatile private var cancelGeneration = 0
     @Volatile private var track: AudioTrack? = null
@@ -55,9 +58,14 @@ class NeuralVoice private constructor(private val tts: OfflineTts) {
                 synthesizeAndPlay(item.text, gen)
             } catch (e: Throwable) {
                 Log.e(TAG, "speech failed", e)
-                true
+                CrashLog.note(context, "Ошибка нейросетевого голоса:\n${Log.getStackTraceString(e)}")
+                onFailure?.invoke(item.text, item.done)
+                continue
             }
-            if (finished && gen == cancelGeneration) item.done?.invoke()
+            if (finished && gen == cancelGeneration) {
+                confirm(context)
+                item.done?.invoke()
+            }
         }
     }
 
@@ -127,7 +135,25 @@ class NeuralVoice private constructor(private val tts: OfflineTts) {
         // Меньше 1.0 — медленнее. Для пожилого слушателя чуть замедляем.
         private const val SPEED = 0.85f
 
+        private fun marker(context: Context) = File(context.filesDir, "tts_unfinished")
+
+        /** Вызывается после первой успешно проигранной фразы: голос признан рабочим. */
+        @Volatile private var confirmed = false
+
+        fun confirm(context: Context) {
+            if (confirmed) return
+            confirmed = true
+            marker(context).delete()
+        }
+
         fun create(context: Context): NeuralVoice? = try {
+            val m = marker(context)
+            if (m.exists()) {
+                // Прошлый запуск голоса не дошёл до конца (вероятно, упала нативная часть): не повторяем.
+                CrashLog.note(context, "Нейросетевой голос отключён: в прошлый раз он не отработал до конца. Используется голос телефона.")
+                null
+            } else {
+            m.writeText("1")
             val dir = prepare(context)
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
@@ -142,9 +168,12 @@ class NeuralVoice private constructor(private val tts: OfflineTts) {
                 ),
                 maxNumSentences = 1,
             )
-            NeuralVoice(OfflineTts(assetManager = null, config = config))
+            NeuralVoice(OfflineTts(assetManager = null, config = config), context.applicationContext)
+            }
         } catch (e: Throwable) {
             Log.w(TAG, "neural voice unavailable, using system TTS", e)
+            CrashLog.note(context, "Нейросетевой голос не запустился:\n${Log.getStackTraceString(e)}")
+            marker(context).delete()
             null
         }
 

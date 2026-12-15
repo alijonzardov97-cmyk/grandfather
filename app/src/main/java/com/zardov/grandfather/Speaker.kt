@@ -24,10 +24,17 @@ class Speaker private constructor(context: Context) {
     @Volatile private var neural: NeuralVoice? = null
 
     init {
+        CrashLog.install(appContext)
         // Нейросетевой голос грузится в фоне; пока грузится, фразы ждут в очереди.
         Thread({
             val n = NeuralVoice.create(appContext)
             if (n != null) {
+                n.onFailure = { text, done ->
+                    neural = null
+                    n.stop()
+                    if (tts == null) create(GOOGLE_TTS)
+                    speak(text, done)
+                }
                 neural = n
                 flushPending()
             } else {

@@ -42,7 +42,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
+        val lastCrash = CrashLog.take(this)
         setContent {
+            var crash by remember { mutableStateOf(lastCrash) }
+            if (crash.isNotBlank()) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { crash = "" },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { crash = "" }) { Text("Закрыть") }
+                    },
+                    title = { Text("Прошлый запуск закончился ошибкой") },
+                    text = { Text(crash, fontSize = 11.sp) },
+                )
+            }
             val state by viewModel.state.collectAsStateWithLifecycle()
             var showSettings by remember { mutableStateOf(false) }
             RequestPermissionsOnce()
