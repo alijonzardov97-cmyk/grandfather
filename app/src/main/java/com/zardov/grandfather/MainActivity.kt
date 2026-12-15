@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,9 +44,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            var showSettings by remember { mutableStateOf(false) }
             RequestPermissionsOnce()
-            MainScreen(status = state.status, busy = state.busy)
+
+            if (showSettings) {
+                SettingsScreen(onClose = { showSettings = false })
+            } else {
+                MainScreen(
+                    status = state.status,
+                    busy = state.busy,
+                    onOpenSettings = { showSettings = true },
+                )
+            }
         }
+        runCatching { Pills.rescheduleAll(this) }
         handleAssistLaunch(intent)
     }
 
@@ -71,6 +87,13 @@ private val REQUIRED_PERMISSIONS = arrayOf(
     Manifest.permission.CALL_PHONE,
     Manifest.permission.RECEIVE_SMS,
     Manifest.permission.READ_SMS,
+    Manifest.permission.SEND_SMS,
+    Manifest.permission.READ_CALL_LOG,
+    Manifest.permission.READ_PHONE_STATE,
+    Manifest.permission.ANSWER_PHONE_CALLS,
+    Manifest.permission.READ_CALENDAR,
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
 )
 
 @Composable
@@ -82,7 +105,7 @@ private fun RequestPermissionsOnce() {
 }
 
 @Composable
-private fun MainScreen(status: String, busy: Boolean) {
+private fun MainScreen(status: String, busy: Boolean, onOpenSettings: () -> Unit) {
     val yellow = Color(0xFFFFD600)
     val dim = Color(0xFF8A7500)
 
@@ -117,6 +140,16 @@ private fun MainScreen(status: String, busy: Boolean) {
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
+        )
+        // Шестерёнка для родных: открывается только долгим нажатием, чтобы не нажать случайно.
+        Text(
+            text = "⚙ настройки (удерживайте)",
+            color = Color(0xFF555555),
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenSettings() }) },
         )
     }
 }

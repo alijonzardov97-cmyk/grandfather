@@ -15,6 +15,21 @@ object SmsInbox {
     private const val KEY_LAST_SPOKEN = "last_spoken"
     private const val MAX_MESSAGES = 10
 
+    /** Самое последнее SMS во входящих (прочитанное или нет). */
+    fun last(context: Context): Sms? {
+        context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+            null, null,
+            "${Telephony.Sms.DATE} DESC",
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                return Sms(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getLong(2))
+            }
+        }
+        return null
+    }
+
     /**
      * Непрочитанные и ещё не озвученные SMS, от старых к новым. Отмечает их озвученными.
      * Бросает [SecurityException], если нет разрешения READ_SMS.
