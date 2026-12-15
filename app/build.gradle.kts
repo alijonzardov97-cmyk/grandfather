@@ -55,7 +55,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
+    implementation("com.github.adaptech-cz:Tesseract4Android:4.7.0")
 
     testImplementation("junit:junit:4.13.2")
 }
