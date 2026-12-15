@@ -2,7 +2,7 @@ package com.zardov.grandfather
 
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.rint
+import kotlin.math.round
 
 /** Голосовой калькулятор: «двенадцать умножить на семь», «сто плюс двадцать пять». */
 object Calc {
@@ -64,8 +64,8 @@ object Calc {
     }
 
     fun format(d: Double): String =
-        if (abs(d - rint(d)) < 1e-9 && abs(d) < 1e12) {
-            rint(d).toLong().toString()
+        if (abs(d - round(d)) < 1e-9 && abs(d) < 1e12) {
+            round(d).toLong().toString()
         } else {
             String.format(Locale("ru"), "%.2f", d).trimEnd('0').trimEnd(',')
         }
