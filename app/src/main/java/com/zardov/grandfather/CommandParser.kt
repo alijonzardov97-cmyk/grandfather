@@ -50,6 +50,9 @@ sealed interface Command {
     data object Balance : Command
 
     // Развлечения
+    data object ReadText : Command
+    data object WhatColor : Command
+    data object ReadScreen : Command
     data object Joke : Command
     data object Riddle : Command
     data object Compliment : Command
@@ -174,6 +177,12 @@ object CommandParser {
         if (text.startsWith("сколько будет") || w("посчитай", "реши", "вычисли") || e("плюс", "минус") || w("умнож", "раздели", "подели")) {
             return Command.Calc(tk)
         }
+
+        // --- глаза: камера и экран ---
+        if (has("что на экране", "что написано на экране", "прочитай экран", "прочти экран", "прочитай что на экране")) return Command.ReadScreen
+        if (w("цвет") && w("какой", "какого", "какое", "назови")) return Command.WhatColor
+        if (has("что здесь написано", "что тут написано", "что написано", "прочитай текст", "прочти текст",
+                "прочитай ценник", "прочитай лекарство", "прочитай надпись", "прочитай что написано", "прочитай это")) return Command.ReadText
 
         // --- телефон ---
         if (w("фонар")) return Command.Torch(on = !w("выключ", "погас", "отключ", "убери"))

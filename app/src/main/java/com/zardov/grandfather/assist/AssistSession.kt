@@ -1,5 +1,7 @@
 package com.zardov.grandfather.assist
 
+import android.app.assist.AssistContent
+import android.app.assist.AssistStructure
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -17,5 +19,15 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
                 .putExtra(MainActivity.EXTRA_FROM_ASSIST, true),
         )
         hide()
+    }
+
+    /**
+     * Система передаёт текст экрана, который был открыт в момент нажатия
+     * (если включено «Использовать текст с экрана»). Нужен для команды «что на экране».
+     */
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onHandleAssist(data: Bundle?, structure: AssistStructure?, content: AssistContent?) {
+        super.onHandleAssist(data, structure, content)
+        ScreenText.store(structure)
     }
 }

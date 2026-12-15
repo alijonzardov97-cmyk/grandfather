@@ -142,4 +142,27 @@ class CommandParserTest {
         assertEquals("84", Calc.format(84.0))
         assertEquals("2,5", Calc.format(2.5))
     }
+
+    @Test
+    fun eyes() {
+        assertEquals(Command.ReadText, p("Что здесь написано"))
+        assertEquals(Command.ReadText, p("прочитай ценник"))
+        assertEquals(Command.WhatColor, p("какого это цвета"))
+        assertEquals(Command.ReadScreen, p("что на экране"))
+        assertEquals(Command.ReadSms, p("прочитай сообщения"))
+    }
+
+    @Test
+    fun colors() {
+        assertEquals("красный", ColorNamer.name(220, 20, 20))
+        assertEquals("белый", ColorNamer.name(250, 250, 250))
+        assertEquals("чёрный", ColorNamer.name(5, 5, 5))
+        assertEquals("зелёный", ColorNamer.name(20, 180, 40))
+        assertEquals("синий", ColorNamer.name(20, 40, 200))
+    }
+
+    @Test
+    fun ocrClean() {
+        assertEquals("Аспирин 500 мг. Принимать после еды", Ocr.clean("Аспирин 500 мг\n\nПринимать после еды ~|"))
+    }
 }

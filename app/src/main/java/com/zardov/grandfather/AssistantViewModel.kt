@@ -196,6 +196,15 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             // развлечения
+            Command.ReadText -> speakThen("Сейчас включу камеру") { openCamera(OcrActivity.MODE_TEXT) }
+            Command.WhatColor -> speakThen("Сейчас включу камеру") { openCamera(OcrActivity.MODE_COLOR) }
+            Command.ReadScreen -> {
+                val t = com.zardov.grandfather.assist.ScreenText.fresh()
+                say(
+                    if (t.isBlank()) "Не вижу, что на экране. Откройте нужную программу и удерживайте боковую кнопку, потом скажите: что на экране."
+                    else t,
+                )
+            }
             Command.Joke -> say(Fun.joke())
             Command.Riddle -> {
                 val r = Fun.riddle()
@@ -266,6 +275,15 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- речь и диалог ----------
 
+    private fun openCamera(mode: String) {
+        val app = getApplication<Application>()
+        app.startActivity(
+            android.content.Intent(app, OcrActivity::class.java)
+                .putExtra(OcrActivity.EXTRA_MODE, mode)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
     /** Говорит вслух, показывает текст на экране и по окончании освобождает кнопку. */
     private fun say(text: String, shown: String = text) {
         lastReply = text
@@ -322,6 +340,6 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
         const val HELP = "Я умею звонить, читать и писать сообщения, говорить время и дату, " +
             "ставить будильник и таймер, включать фонарик, менять громкость и яркость, " +
             "вести заметки и журнал давления, напоминать о таблетках, считать, " +
-            "рассказывать анекдоты и загадки. Нажмите кнопку и скажите, что нужно."
+            "читать текст с камеры, называть цвет, рассказывать анекдоты и загадки. Нажмите кнопку и скажите, что нужно."
     }
 }

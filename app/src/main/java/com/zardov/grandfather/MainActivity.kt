@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
 
 private val REQUIRED_PERMISSIONS = arrayOf(
     Manifest.permission.RECORD_AUDIO,
+    Manifest.permission.CAMERA,
     Manifest.permission.READ_CONTACTS,
     Manifest.permission.CALL_PHONE,
     Manifest.permission.RECEIVE_SMS,
