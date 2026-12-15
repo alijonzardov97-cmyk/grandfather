@@ -55,7 +55,11 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("com.github.adaptech-cz:Tesseract4Android:4.7.0")
+    implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.7.0")
+    configurations.all {
+        // библиотека отдаёт два варианта с одинаковыми классами: оставляем один
+        exclude(group = "com.github.adaptech-cz.Tesseract4Android", module = "tesseract4android-openmp")
+    }
 
     testImplementation("junit:junit:4.13.2")
 }
