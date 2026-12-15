@@ -137,6 +137,30 @@ class NeuralVoice private constructor(private val tts: OfflineTts, private val c
 
         private fun marker(context: Context) = File(context.filesDir, "tts_unfinished")
 
+        private fun buildTag(context: Context): String = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+        } catch (_: Exception) {
+            "0"
+        }
+
+        private fun stage(context: Context, name: String) {
+            runCatching { marker(context).writeText(buildTag(context) + "|" + name) }
+        }
+
+        /** Почему система завершила процесс в прошлый раз (Android 11+). */
+        private fun exitInfo(context: Context): String = try {
+            if (android.os.Build.VERSION.SDK_INT < 30) {
+                "Причина завершения процесса недоступна на этой версии Android."
+            } else {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                am.getHistoricalProcessExitReasons(context.packageName, 0, 3).joinToString("\n") {
+                    "Завершение: код причины ${it.reason}, статус ${it.status}, ${it.description ?: "без описания"}"
+                }
+            }
+        } catch (e: Throwable) {
+            "Причина завершения неизвестна: ${e.javaClass.simpleName}"
+        }
+
         /** Вызывается после первой успешно проигранной фразы: голос признан рабочим. */
         @Volatile private var confirmed = false
 
@@ -148,13 +172,21 @@ class NeuralVoice private constructor(private val tts: OfflineTts, private val c
 
         fun create(context: Context): NeuralVoice? = try {
             val m = marker(context)
-            if (m.exists()) {
-                // Прошлый запуск голоса не дошёл до конца (вероятно, упала нативная часть): не повторяем.
-                CrashLog.note(context, "Нейросетевой голос отключён: в прошлый раз он не отработал до конца. Используется голос телефона.")
+            val build = buildTag(context)
+            val prev = if (m.exists()) m.readText().trim() else ""
+            if (prev.isNotEmpty() && prev.substringBefore('|') == build) {
+                // В этой версии голос уже падал: не повторяем.
+                CrashLog.note(
+                    context,
+                    "Нейросетевой голос отключён: прошлый запуск оборвался на этапе «${prev.substringAfter('|')}».\n" +
+                        exitInfo(context),
+                )
                 null
             } else {
-            m.writeText("1")
+            if (prev.isNotEmpty()) CrashLog.note(context, "Прошлая версия оборвалась на этапе «${prev.substringAfter('|')}». Пробую снова.\n" + exitInfo(context))
+            stage(context, "копирование модели")
             val dir = prepare(context)
+            stage(context, "создание синтезатора")
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     vits = OfflineTtsVitsModelConfig(
@@ -168,7 +200,9 @@ class NeuralVoice private constructor(private val tts: OfflineTts, private val c
                 ),
                 maxNumSentences = 1,
             )
-            NeuralVoice(OfflineTts(assetManager = null, config = config), context.applicationContext)
+            val voice = NeuralVoice(OfflineTts(assetManager = null, config = config), context.applicationContext)
+            stage(context, "первая фраза")
+            voice
             }
         } catch (e: Throwable) {
             Log.w(TAG, "neural voice unavailable, using system TTS", e)
