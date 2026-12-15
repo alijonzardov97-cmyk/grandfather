@@ -71,6 +71,7 @@ class NeuralVoice private constructor(private val tts: OfflineTts, private val c
 
     /** Возвращает true, если фраза доиграна до конца (не оборвана stop()). */
     private fun synthesizeAndPlay(text: String, gen: Int): Boolean {
+        stage(context, "подготовка звука")
         val rate = tts.sampleRate()
         val minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val at = AudioTrack.Builder()
@@ -94,19 +95,20 @@ class NeuralVoice private constructor(private val tts: OfflineTts, private val c
         var written = 0L
         try {
             at.play()
-            tts.generateWithCallback(text = text, sid = 0, speed = SPEED) { samples ->
-                if (gen != cancelGeneration) {
-                    0 // остановить генерацию
-                } else {
-                    var off = 0
-                    while (off < samples.size && gen == cancelGeneration) {
-                        val n = at.write(samples, off, samples.size - off, AudioTrack.WRITE_BLOCKING)
-                        if (n <= 0) break
-                        off += n
-                    }
-                    written += samples.size
-                    1
+            // Режем текст на предложения: звук начинает играть, пока считается следующее.
+            for (sentence in splitSentences(text)) {
+                if (gen != cancelGeneration) return false
+                stage(context, "расчёт речи")
+                val audio = tts.generate(text = sentence, sid = 0, speed = SPEED)
+                stage(context, "запись звука")
+                val samples = audio.samples
+                var off = 0
+                while (off < samples.size && gen == cancelGeneration) {
+                    val n = at.write(samples, off, samples.size - off, AudioTrack.WRITE_BLOCKING)
+                    if (n <= 0) break
+                    off += n
                 }
+                written += samples.size
             }
             if (gen != cancelGeneration) return false
             // Дожидаемся, пока проиграется всё, что записано.
@@ -128,6 +130,12 @@ class NeuralVoice private constructor(private val tts: OfflineTts, private val c
             at.release()
         }
     }
+
+    private fun splitSentences(text: String): List<String> =
+        text.split(Regex("""(?<=[.!?…])\s+|\n+"""))
+            .map { it.trim() }
+            .filter { it.any(Char::isLetterOrDigit) }
+            .ifEmpty { listOf(text) }
 
     companion object {
         private const val TAG = "NeuralVoice"
