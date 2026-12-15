@@ -71,7 +71,12 @@ class AssistantViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun readSms() {
         val app = getApplication<Application>()
-        val list = SmsStore.takeAll(app)
+        val list = try {
+            SmsInbox.takeUnread(app)
+        } catch (e: SecurityException) {
+            say("Нет разрешения читать сообщения")
+            return
+        }
         if (list.isEmpty()) {
             say("Новых сообщений нет")
             return

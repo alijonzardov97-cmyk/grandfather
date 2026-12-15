@@ -20,8 +20,7 @@ class SmsReceiver : BroadcastReceiver() {
         }
 
         val speaker = Speaker.get(context)
-        for ((from, body) in bySender) {
-            SmsStore.add(context, StoredSms(from, body.toString(), System.currentTimeMillis()))
+        for (from in bySender.keys) {
             val who = ContactResolver.nameByNumber(context, from)
             speaker.speak("Новое сообщение от $who. Нажмите кнопку и скажите: прочитай сообщения.")
         }
