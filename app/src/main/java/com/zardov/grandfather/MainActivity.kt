@@ -1,6 +1,7 @@
 package com.zardov.grandfather
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +42,26 @@ class MainActivity : ComponentActivity() {
             RequestPermissionsOnce()
             MainScreen(status = state.status, busy = state.busy)
         }
+        handleAssistLaunch(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAssistLaunch(intent)
+    }
+
+    /** Запуск долгим нажатием боковой кнопки равносилен нажатию большой кнопки. */
+    private fun handleAssistLaunch(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_FROM_ASSIST, false) == true) {
+            intent.removeExtra(EXTRA_FROM_ASSIST)
+            viewModel // гарантируем, что ViewModel уже подписана на ButtonEvents
+            ButtonEvents.press()
+        }
+    }
+
+    companion object {
+        const val EXTRA_FROM_ASSIST = "from_assist"
     }
 }
 
