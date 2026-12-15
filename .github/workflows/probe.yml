@@ -6,12 +6,11 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: List sherpa-onnx releases and Russian models
+      - name: Android assets of recent versions
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.tag_name'
-          echo "--- android assets"
-          gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.assets[] | select(.name|test("android|aar|jniLibs";"i")) | "\(.name) \(.size)"'
-          echo "--- ru models"
-          gh api "repos/k2-fsa/sherpa-onnx/releases/tags/tts-models" --paginate --jq '.assets[] | select(.name|test("ru_RU|vits-piper-ru")) | "\(.name) \(.size)"'
+          gh api "repos/k2-fsa/sherpa-onnx/releases?per_page=40" --jq '.[] | select(.tag_name|test("^v[0-9]")) | .tag_name' | head -5
+          TAG=$(gh api "repos/k2-fsa/sherpa-onnx/releases?per_page=40" --jq '[.[] | select(.tag_name|test("^v[0-9]"))][0].tag_name')
+          echo "TAG=$TAG"
+          gh api "repos/k2-fsa/sherpa-onnx/releases/tags/$TAG" --jq '.assets[] | select(.name|test("android|aar";"i")) | "\(.name) \(.size)"'
